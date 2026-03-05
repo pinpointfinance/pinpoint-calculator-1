@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+  <meta name="description" content="Professional loan calculator with detailed payment schedules, visual amortisation charts, and PDF export." />
+  <title>Loan Calculator - Payment Schedule & Amortisation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700;900&family=Roboto+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/recharts/2.12.7/Recharts.min.js"></script>
+
+  <style>
+    :root {
+      --primary: #1F426F;
+      --primary-light: #2a5490;
+      --primary-fg: #ffffff;
+      --teal: #00A896;
+      --teal-dark: #008c7c;
+      --bg: #f8f9fb;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --muted: #f1f5f9;
+      --muted-fg: #64748b;
+      --fg: #1e293b;
+      --chart1: #1F426F;
+      --chart2: #00A896;
+      --chart3: #e07b39;
+      --error: #ef4444;
+      --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.06);
+      --shadow-md: 0 4px 6px rgba(0,0,0,0.07), 0 2px 4px rgba(0,0,0,0.06);
+    }
+    .dark {
+      --bg: #0f1623;
+      --card: #1a2332;
+      --border: #2d3748;
+      --muted: #1e2d3f;
+      --muted-fg: #94a3b8;
+      --fg: #e2e8f0;
+      --shadow: 0 1px 3px rgba(0,0,0,0.3);
+      --shadow-md: 0 4px 6px rgba(0,0,0,0.3);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Lato', sans-serif; background: var(--bg); color: var(--fg); min-height: 100vh; transition: background 0.3s, color 0.3s; }
+
+    /* HEADER */
+    header { background: var(--primary); border-bottom: 1px solid rgba(255,255,255,0.1); position: sticky; top: 0; z-index: 50; }
+    .header-inner { max-width: 1280px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; }
+    .header-left { display: flex; align-items: center; gap: 16px; }
+    .logo-text { color: white; font-size: 22px; font-weight: 900; letter-spacing: -0.5px; }
+    .logo-text span { color: var(--teal); }
+    .divider { width: 1px; height: 32px; background: rgba(255,255,255,0.2); }
+    .header-title { color: rgba(255,255,255,0.9); font-size: 16px; font-weight: 400; letter-spacing: 0.3px; }
+    .btn-icon { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; width: 38px; height: 38px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.2s; }
+    .btn-icon:hover { background: rgba(255,255,255,0.2); }
+    .btn-icon svg { width: 18px; height: 18px; }
+
+    /* MAIN */
+    main { max-width: 1280px; margin: 0 auto; padding: 32px 24px; }
+    .space-y { display: flex; flex-direction: column; gap: 28px; }
+
+    /* CARD */
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); }
+    .card-body { padding: 24px; }
+
+    /* FORM */
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 640px) { .form-grid { grid-template-columns: 1fr; } }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group.full { grid-column: 1 / -1; }
+    label { font-size: 13px; font-weight: 600; color: var(--fg); }
+    .input-wrap { position: relative; }
+    .prefix, .suffix { position: absolute; top: 50%; transform: translateY(-50%); color: var(--muted-fg); font-size: 14px; pointer-events: none; }
+    .prefix { left: 12px; }
+    .suffix { right: 12px; }
+    input, select { width: 100%; height: 42px; padding: 0 12px; border: 1.5px solid var(--border); border-radius: 8px; font-size: 14px; font-family: 'Lato', sans-serif; background: var(--card); color: var(--fg); outline: none; transition: border-color 0.2s, box-shadow 0.2s; }
+    input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(31,66,111,0.1); }
+    input.has-prefix { padding-left: 28px; font-family: 'Roboto Mono', monospace; }
+    input.has-suffix { padding-right: 28px; font-family: 'Roboto Mono', monospace; }
+    input.error, select.error { border-color: var(--error); }
+    .error-msg { font-size: 12px; color: var(--error); margin-top: 2px; }
+    .dark input, .dark select { background: var(--muted); border-color: var(--border); color: var(--fg); }
+
+    /* DATE PICKER */
+    .date-btn { width: 100%; height: 42px; padding: 0 12px; border: 1.5px solid var(--border); border-radius: 8px; font-size: 14px; font-family: 'Lato', sans-serif; background: var(--card); color: var(--fg); cursor: pointer; display: flex; align-items: center; gap: 8px; transition: border-color 0.2s; text-align: left; }
+    .date-btn:hover { border-color: var(--primary); }
+    .dark .date-btn { background: var(--muted); }
+
+    /* CALCULATE BUTTON */
+    .btn-calc { display: inline-flex; align-items: center; gap: 8px; background: var(--teal); color: white; border: none; border-radius: 8px; padding: 12px 28px; font-size: 15px; font-weight: 700; font-family: 'Lato', sans-serif; cursor: pointer; transition: background 0.2s, transform 0.1s; letter-spacing: 0.3px; margin-top: 4px; }
+    .btn-calc:hover { background: var(--teal-dark); }
+    .btn-calc:active { transform: scale(0.98); }
+    .btn-calc svg { width: 18px; height: 18px; }
+
+    /* SUMMARY CARDS */
+    .summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    @media (max-width: 640px) { .summary-grid { grid-template-columns: 1fr; } }
+    .summary-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; box-shadow: var(--shadow); display: flex; align-items: center; gap: 16px; }
+    .summary-icon { width: 48px; height: 48px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .summary-icon svg { width: 24px; height: 24px; }
+    .summary-label { font-size: 12px; color: var(--muted-fg); font-weight: 500; margin-bottom: 4px; }
+    .summary-value { font-size: 24px; font-weight: 700; font-family: 'Roboto Mono', monospace; color: var(--fg); }
+
+    /* EXPORT BUTTON */
+    .export-wrap { display: flex; justify-content: flex-end; }
+    .btn-export { display: inline-flex; align-items: center; gap: 8px; background: var(--card); color: var(--fg); border: 1.5px solid var(--border); border-radius: 8px; padding: 10px 20px; font-size: 14px; font-weight: 600; font-family: 'Lato', sans-serif; cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+    .btn-export:hover { border-color: var(--primary); background: var(--muted); }
+    .btn-export svg { width: 16px; height: 16px; }
+
+    /* BOTTOM GRID */
+    .bottom-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    @media (max-width: 900px) { .bottom-grid { grid-template-columns: 1fr; } }
+
+    /* PAYMENT TABLE */
+    .table-scroll { height: 500px; overflow-y: auto; }
+    .table-header-row { padding: 16px 20px 0; }
+    .table-header-row h2 { font-size: 18px; font-weight: 700; }
+    table { width: 100%; border-collapse: collapse; min-width: 560px; }
+    .table-wrap { overflow-x: auto; padding: 8px 16px 16px; }
+    thead th { position: sticky; top: 0; background: var(--muted); padding: 10px 8px; font-size: 12px; font-weight: 700; text-align: right; color: var(--muted-fg); text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border); }
+    thead th:first-child, thead th:nth-child(2) { text-align: left; }
+    tbody tr { border-bottom: 1px solid var(--border); transition: background 0.1s; }
+    tbody tr:hover { background: var(--muted); }
+    tbody tr.even { background: rgba(0,0,0,0.015); }
+    .dark tbody tr.even { background: rgba(255,255,255,0.02); }
+    tbody td { padding: 8px 8px; font-size: 13px; text-align: right; }
+    tbody td:first-child, tbody td:nth-child(2) { text-align: left; color: var(--muted-fg); }
+    tbody td.mono { font-family: 'Roboto Mono', monospace; font-size: 12px; }
+    tbody td.zero { color: var(--teal); font-weight: 700; }
+
+    /* CHART */
+    .chart-container h2 { font-size: 18px; font-weight: 700; padding: 20px 20px 0; }
+    .chart-inner { padding: 16px 20px 20px; height: 460px; }
+    canvas { width: 100% !important; }
+
+    /* EMPTY STATE */
+    .empty-state { text-align: center; padding: 64px 24px; color: var(--muted-fg); font-size: 16px; }
+
+    /* MODAL */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 100; display: flex; align-items: center; justify-content: center; padding: 20px; backdrop-filter: blur(4px); }
+    .modal { background: var(--primary); border-radius: 16px; padding: 32px; max-width: 440px; width: 100%; box-shadow: 0 20px 60px rgba(0,0,0,0.4); }
+    .modal h2 { color: white; font-size: 22px; font-weight: 700; line-height: 1.3; margin-bottom: 24px; }
+    .modal input { background: white; color: #1e293b; border-color: transparent; margin-bottom: 4px; }
+    .modal input:focus { border-color: var(--teal); }
+    .modal .error-msg { color: rgba(255,200,200,1); margin-bottom: 8px; }
+    .modal-form { display: flex; flex-direction: column; gap: 12px; }
+    .checkbox-row { display: flex; align-items: flex-start; gap: 10px; padding: 4px 0; }
+    .checkbox-row input[type=checkbox] { width: 18px; height: 18px; flex-shrink: 0; margin-top: 2px; cursor: pointer; accent-color: var(--teal); }
+    .checkbox-label { font-size: 13px; color: rgba(255,255,255,0.85); line-height: 1.5; }
+    .checkbox-label a { color: white; text-decoration: underline; }
+    .btn-submit { width: 100%; background: rgba(255,255,255,0.15); color: white; border: 1px solid rgba(255,255,255,0.25); border-radius: 8px; padding: 13px; font-size: 14px; font-weight: 700; font-family: 'Lato', sans-serif; cursor: pointer; letter-spacing: 1px; transition: background 0.2s; }
+    .btn-submit:hover { background: rgba(255,255,255,0.25); }
+    .hidden { display: none; }
+
+    /* CALENDAR POPUP */
+    .cal-popup { position: absolute; z-index: 60; background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-md); padding: 16px; width: 280px; margin-top: 4px; }
+    .dark .cal-popup { background: #1a2332; }
+    .cal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .cal-nav { background: none; border: 1px solid var(--border); border-radius: 6px; width: 28px; height: 28px; cursor: pointer; color: var(--fg); display: flex; align-items: center; justify-content: center; font-size: 14px; }
+    .cal-month { font-weight: 700; font-size: 14px; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+    .cal-day-name { font-size: 11px; color: var(--muted-fg); text-align: center; padding: 4px 0; font-weight: 600; }
+    .cal-day { font-size: 13px; text-align: center; padding: 6px 2px; border-radius: 6px; cursor: pointer; transition: background 0.15s, color 0.15s; }
+    .cal-day:hover { background: var(--muted); }
+    .cal-day.selected { background: var(--primary); color: white; font-weight: 700; }
+    .cal-day.today { font-weight: 700; color: var(--teal); }
+    .cal-day.empty { cursor: default; }
+
+    @media (max-width: 480px) {
+      .header-title { display: none; }
+      .logo-text { font-size: 18px; }
+      main { padding: 20px 16px; }
+      .summary-value { font-size: 20px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="header-left">
+      <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 541.2 141" style="height:44px;width:auto;display:block;" xml:space="preserve">
+<style type="text/css">.st0{fill:url(#SVGID_1_);}.st1{opacity:0.25;fill:#020203;}.st3{opacity:0.2;fill:#020203;}.st4{fill:#FFFFFF;}</style>
+<g>
+<linearGradient id="SVGID_1_" gradientUnits="userSpaceOnUse" x1="20.6441" y1="20.6441" x2="120.3226" y2="120.3226"><stop offset="0.1361" style="stop-color:#29B2AA"/><stop offset="0.8188" style="stop-color:#18628B"/></linearGradient>
+<circle class="st0" cx="70.5" cy="70.5" r="70.5"/>
+<circle class="st1" cx="73.7" cy="57.6" r="17.3"/>
+<linearGradient id="SVGID_grad2" gradientUnits="userSpaceOnUse" x1="71.6716" y1="40.6492" x2="90.4687" y2="59.4463"><stop offset="0.3878" style="stop-color:#020203"/><stop offset="0.7266" style="stop-color:#020203;stop-opacity:0"/></linearGradient>
+<polygon style="opacity:0.2;fill:url(#SVGID_grad2);" points="66,48.1 83.9,66 97,52.9 81.8,37.7 70.6,41.7"/>
+<path class="st3" d="M139.3,85.9L92.2,38.8l-2.2,19l-2.7,12.5L79,77.4L57.1,77l-8.5,23.6L45.7,116l25,25C104.3,140.9,132.3,117.3,139.3,85.9z"/>
+<g>
+<path class="st4" d="M540,26.8h-28.1c-0.7,0-1.3,0.6-1.3,1.3v4.4c0,0.7,0.6,1.3,1.3,1.3h10.6v37.7c0,0.8,0.7,1.5,1.5,1.5h4.3c0.8,0,1.5-0.7,1.5-1.5V33.7H540c0.7,0,1.3-0.6,1.3-1.3V28C541.2,27.4,540.7,26.8,540,26.8z"/>
+<path class="st4" d="M493.5,26.8h-3.8c-0.9,0-1.7,0.7-1.7,1.7V58l-22.4-25.6l-4.5-5.3c-0.5-0.6-0.9-0.8-1.7-0.8c-1.7,0-2.3,0.6-2.3,2.1s0,4.3,0,6.3v36.4c0,0.9,0.7,1.7,1.7,1.7h3.8c0.9,0,1.7-0.7,1.7-1.7V41.7l24.1,27.7c0.2,0.2,0.4,0.3,0.6,0.4l2.3,2.7c0.5,0.6,0.9,0.8,1.7,0.8c1.7,0,2.3-0.6,2.3-2.1c0-1.4,0-4.3,0-6.3V28.5C495.1,27.5,494.4,26.8,493.5,26.8z"/>
+<path class="st4" d="M434.3,27h-3.9c-0.9,0-1.6,0.7-1.6,1.6v42.6c0,0.9,0.7,1.6,1.6,1.6h3.9c0.9,0,1.6-0.7,1.6-1.6V28.6C435.9,27.7,435.2,27,434.3,27z"/>
+<path class="st4" d="M387.2,26.5c-13,0-23.5,10.6-23.5,23.5s10.6,23.5,23.5,23.5c13,0,23.5-10.6,23.5-23.5S400.2,26.5,387.2,26.5z M387.2,66.8c-9.2,0-16.7-7.5-16.7-16.7c0-9.2,7.5-16.7,16.7-16.7c9.2,0,16.7,7.5,16.7,16.7C403.9,59.3,396.5,66.8,387.2,66.8z"/>
+<path class="st4" d="M335.6,27h-10.5h-3.3h-0.6c-0.9,0-1.6,0.7-1.6,1.6v42.6c0,0.9,0.7,1.6,1.6,1.6h3.9c0.9,0,1.6-0.7,1.6-1.6V56.1h8.9c8,0,14.5-6.5,14.5-14.5v-0.1C350.1,33.5,343.6,27,335.6,27z M343.3,41.6c0,4.3-3.5,7.8-7.8,7.8h-8.9V33.7h8.9C339.8,33.7,343.3,37.2,343.3,41.6L343.3,41.6z"/>
+<path class="st4" d="M296.6,26.8h-3.8c-0.9,0-1.7,0.7-1.7,1.7V58l-22.4-25.6l-4.5-5.3c-0.5-0.6-0.9-0.8-1.7-0.8c-1.7,0-2.3,0.6-2.3,2.1s0,4.3,0,6.3v36.4c0,0.9,0.7,1.7,1.7,1.7h3.8c0.9,0,1.7-0.7,1.7-1.7V41.7l24.1,27.7c0.2,0.2,0.4,0.3,0.6,0.4l2.3,2.7c0.5,0.6,0.9,0.8,1.7,0.8c1.7,0,2.3-0.6,2.3-2.1c0-1.4,0-4.3,0-6.3V28.5C298.3,27.5,297.5,26.8,296.6,26.8z"/>
+<path class="st4" d="M237.1,27h-3.9c-0.9,0-1.6,0.7-1.6,1.6v42.6c0,0.9,0.7,1.6,1.6,1.6h3.9c0.9,0,1.6-0.7,1.6-1.6V28.6C238.8,27.7,238,27,237.1,27z"/>
+<path class="st4" d="M200.2,27h-10.5h-3.3h-0.6c-0.9,0-1.6,0.7-1.6,1.6v42.6c0,0.9,0.7,1.6,1.6,1.6h3.9c0.9,0,1.6-0.7,1.6-1.6V56.1h8.9c8,0,14.5-6.5,14.5-14.5v-0.1C214.7,33.5,208.2,27,200.2,27z M208,41.6c0,4.3-3.5,7.8-7.8,7.8h-8.9V33.7h8.9C204.5,33.7,208,37.2,208,41.6L208,41.6z"/>
+</g>
+<g>
+<path class="st4" d="M481.1,113.6c-2,1.7-4.6,2.8-7.4,2.8c-3.1,0-5.9-1.3-8-3.3c-2-2-3.3-4.9-3.3-8c0-3.1,1.3-5.9,3.3-8c2-2,4.9-3.3,8-3.3c2.8,0,5.4,1,7.4,2.7c0.4,0.3,0.9,0.3,1.3-0.1c0.3-0.4,0.3-0.9-0.1-1.3c-2.3-2-5.3-3.2-8.5-3.2c-7.2,0-13,5.8-13,13c0,7.2,5.8,13,13,13c3.3,0,6.3-1.2,8.5-3.2c0.4-0.3,0.4-0.9,0.1-1.3C482,113.3,481.4,113.2,481.1,113.6z"/>
+<path class="st4" d="M536.5,116.3h-12.9V93.8l13,0c0.5,0,0.9-0.4,0.9-0.9c0-0.5-0.4-0.9-0.9-0.9h-13.9c-0.2,0-0.5,0.1-0.6,0.3c-0.2,0.2-0.3,0.4-0.3,0.6v24.2c0,0.2,0.1,0.5,0.3,0.6c0.2,0.2,0.4,0.3,0.6,0.3h13.8c0.5,0,0.9-0.4,0.9-0.9S537,116.3,536.5,116.3z"/>
+<path class="st4" d="M523.1,105.5h11.4c0.5,0,0.9-0.4,0.9-0.9s-0.4-0.9-0.9-0.9h-11.4c-0.5,0-0.9,0.4-0.9,0.9S522.6,105.5,523.1,105.5"/>
+<path class="st4" d="M402.7,116.9V95.5l17.3,21.9c0.2,0.3,0.6,0.4,1,0.3c0.4-0.1,0.6-0.5,0.6-0.8V93c0-0.5-0.4-0.9-0.9-0.9c-0.5,0-0.9,0.4-0.9,0.9v21.4l-17.3-21.9c-0.2-0.3-0.6-0.4-1-0.3c-0.4,0.1-0.6,0.5-0.6,0.8v24c0,0.5,0.4,0.9,0.9,0.9C402.3,117.8,402.7,117.4,402.7,116.9z"/>
+<path class="st4" d="M342,117.2l10-21.9l10,22.4c0.2,0.4,0.7,0.6,1.2,0.4c0.4-0.2,0.6-0.7,0.4-1.2l-10.8-24.2c-0.1-0.3-0.5-0.5-0.8-0.5c-0.3,0-0.7,0.2-0.8,0.5l-10.8,23.7c-0.2,0.4,0,1,0.4,1.2C341.3,117.8,341.8,117.6,342,117.2z"/>
+<path class="st4" d="M344.8,110.9H359c0.5,0,0.9-0.4,0.9-0.9s-0.4-0.9-0.9-0.9h-14.2c-0.5,0-0.9,0.4-0.9,0.9S344.3,110.9,344.8,110.9"/>
+<path class="st4" d="M284.2,116.9V95.5l17.3,21.9c0.2,0.3,0.6,0.4,1,0.3c0.4-0.1,0.6-0.5,0.6-0.8V93c0-0.5-0.4-0.9-0.9-0.9s-0.9,0.4-0.9,0.9v21.4L284,92.4c-0.2-0.3-0.6-0.4-1-0.3c-0.4,0.1-0.6,0.5-0.6,0.8v24c0,0.5,0.4,0.9,0.9,0.9S284.2,117.4,284.2,116.9z"/>
+<path class="st4" d="M239.9,92.9v24c0,0.5,0.4,0.9,0.9,0.9c0.5,0,0.9-0.4,0.9-0.9v-24c0-0.5-0.4-0.9-0.9-0.9C240.3,92,239.9,92.4,239.9,92.9"/>
+<path class="st4" d="M187.8,117.1V93.8l12.9,0c0.5,0,0.9-0.4,0.9-0.9c0-0.5-0.4-0.9-0.9-0.9h-13.8c-0.2,0-0.5,0.1-0.6,0.3c-0.2,0.2-0.3,0.4-0.3,0.6v24.2c0,0.5,0.4,0.9,0.9,0.9C187.4,118,187.8,117.6,187.8,117.1z"/>
+<path class="st4" d="M187.2,106.4h11.4c0.5,0,0.9-0.4,0.9-0.9s-0.4-0.9-0.9-0.9h-11.4c-0.5,0-0.9,0.4-0.9,0.9S186.7,106.4,187.2,106.4"/>
+</g>
+<g>
+<g>
+<linearGradient id="SVGID_grad5" gradientUnits="userSpaceOnUse" x1="98.8201" y1="69.223" x2="47.951" y2="47.6303"><stop offset="8.754960e-02" style="stop-color:#9D9D9A"/><stop offset="0.6695" style="stop-color:#FFFFFF"/></linearGradient>
+<path style="fill:url(#SVGID_grad5);" d="M73.4,31c-15.3,0-27.7,12.3-27.7,27.4c0,15.1,12.4,27.4,27.7,27.4c15.3,0,27.7-12.3,27.7-27.4C101.1,43.3,88.7,31,73.4,31z M73.4,69.9c-6.3,0-11.4-5.1-11.4-11.4c0-6.3,5.1-11.4,11.4-11.4c6.3,0,11.4,5.1,11.4,11.4C84.8,64.8,79.7,69.9,73.4,69.9z"/>
+</g>
+<linearGradient id="SVGID_grad6" gradientUnits="userSpaceOnUse" x1="45.9554" y1="59.9663" x2="101.052" y2="59.9663"><stop offset="0.3274" style="stop-color:#9D9D9A"/><stop offset="0.6695" style="stop-color:#FFFFFF"/></linearGradient>
+<path style="fill:url(#SVGID_grad6);" d="M86.1,34.1c5,3.6,8.2,9.4,8.2,16c0,10.9-8.8,19.8-19.8,19.8c-0.2,0-0.5,0-0.7,0c-0.2,0-0.3,0-0.5,0c0,0,0,0-0.1,0c0,0,0,0,0,0c-0.4,0-0.7,0-1.1-0.1c-0.1,0-0.2,0-0.4,0c-0.2,0-0.4-0.1-0.6-0.1c-0.2,0-0.4-0.1-0.5-0.1c-0.1,0-0.3-0.1-0.4-0.1c-0.2-0.1-0.4-0.1-0.6-0.2c-4.5-1.5-7.8-5.8-7.8-10.8c0-0.1,0-0.3,0-0.4c0,0-11.5,2.9-11.5,3c0,1.2-4.6-0.2-4.5,0.9c0,0,0,0,0,0c0.1,0.4,0.1,0.9,0.2,1.3c0,0,0,0,0,0c0.1,0.4,0.2,0.8,0.3,1.3c0,0,0,0,0,0c1.2,5.4,4.1,10.2,8,13.8c0.1,0.1,0.1,0.1,0.2,0.2c0.2,0.2,0.5,0.4,0.7,0.6c0.1,0.1,0.2,0.2,0.3,0.2c0.2,0.2,0.4,0.3,0.6,0.5c0.1,0.1,0.2,0.2,0.4,0.3c0.2,0.2,0.4,0.3,0.6,0.4c0.1,0.1,0.3,0.2,0.4,0.3c0.2,0.1,0.4,0.3,0.6,0.4c0.2,0.1,0.3,0.2,0.5,0.3c0.2,0.1,0.4,0.2,0.6,0.3c0.2,0.1,0.4,0.2,0.6,0.3c0.2,0.1,0.4,0.2,0.6,0.3c0.2,0.1,0.4,0.2,0.6,0.3c0.2,0.1,0.4,0.2,0.6,0.3c0.2,0.1,0.4,0.2,0.6,0.3c0.2,0.1,0.4,0.2,0.5,0.2c0.2,0.1,0.5,0.2,0.7,0.3c0.2,0.1,0.4,0.1,0.5,0.2c0.2,0.1,0.5,0.2,0.7,0.2c0.2,0.1,0.3,0.1,0.5,0.2c0.3,0.1,0.5,0.1,0.8,0.2c0.2,0,0.3,0.1,0.5,0.1c0.3,0.1,0.5,0.1,0.8,0.2c0.2,0,0.3,0.1,0.5,0.1c0.3,0.1,0.6,0.1,0.9,0.2c0.1,0,0.3,0.1,0.4,0.1c0.3,0,0.6,0.1,1,0.1c0.1,0,0.3,0,0.4,0c0.4,0,0.7,0.1,1.1,0.1c0.1,0,0.2,0,0.3,0c0.5,0,1,0,1.4,0c15.3,0,27.7-12.3,27.7-27.4C101.1,47.9,95,38.7,86.1,34.1z"/>
+<linearGradient id="SVGID_grad7" gradientUnits="userSpaceOnUse" x1="67.3892" y1="92.9954" x2="36.2449" y2="77.8053"><stop offset="0.2538" style="stop-color:#9C9C9C"/><stop offset="0.5398" style="stop-color:#FFFFFF"/></linearGradient>
+<path style="fill:url(#SVGID_grad7);" d="M45.7,58.4V116c0,0,16.3-1.9,16.3-15.2s0-44,0-44S45.6,58.5,45.7,58.4z"/>
+</g>
+</g>
+      </svg>
+      <div class="divider"></div>
+      <span class="header-title">Loan Calculator</span>
+    </div>
+    <button class="btn-icon" id="themeToggle" title="Toggle dark mode">
+      <svg id="iconMoon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z"/></svg>
+      <svg id="iconSun" class="hidden" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m8.66-9h-1M4.34 12h-1m15.07-6.36l-.71.71M5.64 18.36l-.71.71m12.02 0l-.71-.71M5.64 5.64l-.71-.71M12 7a5 5 0 100 10A5 5 0 0012 7z"/></svg>
+    </button>
+  </div>
+</header>
+
+<main>
+  <div class="space-y">
+
+    <!-- FORM CARD -->
+    <div class="card">
+      <div class="card-body">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="loanAmount">Loan Amount</label>
+            <div class="input-wrap">
+              <span class="prefix">£</span>
+              <input type="text" id="loanAmount" class="has-prefix" placeholder="100,000" inputmode="numeric">
+            </div>
+            <span class="error-msg hidden" id="err-amount">Please enter a loan amount</span>
+          </div>
+
+          <div class="form-group">
+            <label for="interestRate">Interest Rate</label>
+            <div class="input-wrap">
+              <input type="number" id="interestRate" class="has-suffix" placeholder="3.75" step="0.01" min="0" max="100">
+              <span class="suffix">%</span>
+            </div>
+            <span class="error-msg hidden" id="err-rate">Please enter an interest rate</span>
+          </div>
+
+          <div class="form-group">
+            <label for="loanYears">Loan Term (Years)</label>
+            <select id="loanYears"></select>
+          </div>
+
+          <div class="form-group">
+            <label for="loanMonths">Additional Months</label>
+            <select id="loanMonths"></select>
+          </div>
+
+          <div class="form-group full" style="position:relative;">
+            <label>Loan Start Date</label>
+            <button class="date-btn" id="dateBtn" type="button">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+              <span id="dateDisplay">Today</span>
+            </button>
+            <div class="cal-popup hidden" id="calPopup">
+              <div class="cal-header">
+                <button class="cal-nav" id="calPrev">&#8249;</button>
+                <span class="cal-month" id="calMonthLabel"></span>
+                <button class="cal-nav" id="calNext">&#8250;</button>
+              </div>
+              <div class="cal-grid" id="calGrid"></div>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-top:20px;">
+          <button class="btn-calc" id="btnCalculate">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 11h.01M12 11h.01M15 11h.01M4 5a1 1 0 011-1h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V5z"/></svg>
+            Calculate Loan
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RESULTS -->
+    <div id="results" class="hidden">
+
+      <!-- SUMMARY -->
+      <div class="summary-grid">
+        <div class="summary-card">
+          <div class="summary-icon" style="background:rgba(31,66,111,0.1);">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="#1F426F"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+          </div>
+          <div>
+            <div class="summary-label">Monthly Payment</div>
+            <div class="summary-value" id="summaryMonthly">—</div>
+          </div>
+        </div>
+        <div class="summary-card">
+          <div class="summary-icon" style="background:rgba(0,168,150,0.1);">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="#00A896"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+          </div>
+          <div>
+            <div class="summary-label">Total Interest</div>
+            <div class="summary-value" id="summaryInterest">—</div>
+          </div>
+        </div>
+        <div class="summary-card">
+          <div class="summary-icon" style="background:rgba(224,123,57,0.1);">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="#e07b39"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          </div>
+          <div>
+            <div class="summary-label">Total Repayable</div>
+            <div class="summary-value" id="summaryTotal">—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- EXPORT -->
+      <div class="export-wrap">
+        <button class="btn-export" id="btnExport">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          Export to PDF
+        </button>
+      </div>
+
+      <!-- TABLE + CHART -->
+      <div class="bottom-grid">
+        <div class="card">
+          <div class="table-header-row"><h2>Payment Schedule</h2></div>
+          <div class="table-scroll">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="text-align:left">#</th>
+                    <th style="text-align:left">Date</th>
+                    <th>Monthly Payment</th>
+                    <th>Capital</th>
+                    <th>Interest</th>
+                    <th>Balance</th>
+                  </tr>
+                </thead>
+                <tbody id="scheduleBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card chart-container">
+          <h2>Amortisation Chart</h2>
+          <div class="chart-inner">
+            <canvas id="amortChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- EMPTY STATE -->
+    <div id="emptyState" class="empty-state">
+      <p>Enter your loan details above to calculate your payment schedule</p>
+    </div>
+
+  </div>
+</main>
+
+<!-- PDF MODAL -->
+<div class="modal-overlay hidden" id="modalOverlay">
+  <div class="modal">
+    <h2>Complete the form and we'll send the guide straight to your inbox</h2>
+    <div class="modal-form">
+      <div>
+        <input type="text" id="pdfFirstName" placeholder="Your First Name">
+        <span class="error-msg hidden" id="err-fname">First name is required</span>
+      </div>
+      <div>
+        <input type="text" id="pdfSurname" placeholder="Your Surname">
+        <span class="error-msg hidden" id="err-sname">Surname is required</span>
+      </div>
+      <div>
+        <input type="email" id="pdfEmail" placeholder="Your Email">
+        <span class="error-msg hidden" id="err-email">Please enter a valid email address</span>
+      </div>
+      <div class="checkbox-row">
+        <input type="checkbox" id="privacyCheck">
+        <label class="checkbox-label" for="privacyCheck">
+          I have read and accept the Pinpoint Finance Customer
+          <a href="https://pinpoint.finance/privacy-policy/" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.
+        </label>
+      </div>
+      <span class="error-msg hidden" id="err-privacy">You must accept the privacy policy</span>
+      <button class="btn-submit" id="btnConfirmDownload">SEND ME THE GUIDE</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// UTILITIES
+// ============================================================
+const fmt = (n) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(n);
+
+function addMonths(date, n) {
+  const d = new Date(date);
+  d.setMonth(d.getMonth() + n);
+  return d;
+}
+function diffDays(a, b) {
+  return Math.round((a - b) / 86400000);
+}
+function fmtDate(d) {
+  const day = String(d.getDate()).padStart(2, '0');
+  const mon = String(d.getMonth() + 1).padStart(2, '0');
+  return `${day}/${mon}/${d.getFullYear()}`;
+}
+
+// ============================================================
+// LOAN CALCULATION
+// ============================================================
+function calculateLoan(amount, rate, totalMonths, startDate) {
+  const monthlyRate = rate / 100 / 12;
+  const monthly = monthlyRate === 0
+    ? amount / totalMonths
+    : (amount * monthlyRate * Math.pow(1 + monthlyRate, totalMonths)) /
+      (Math.pow(1 + monthlyRate, totalMonths) - 1);
+
+  let balance = amount;
+  const schedule = [];
+  let totalInterest = 0;
+  const dailyRate = rate / 100 / 365;
+
+  for (let i = 1; i <= totalMonths; i++) {
+    const payDate = addMonths(startDate, i);
+    const prevDate = i === 1 ? startDate : addMonths(startDate, i - 1);
+    const days = diffDays(payDate, prevDate);
+    const interest = balance * dailyRate * days;
+    const capital = monthly - interest;
+    balance = Math.max(0, balance - capital);
+    totalInterest += interest;
+    schedule.push({
+      n: i,
+      date: fmtDate(payDate),
+      monthly: +monthly.toFixed(2),
+      capital: +capital.toFixed(2),
+      interest: +interest.toFixed(2),
+      balance: +balance.toFixed(2),
+    });
+  }
+  return {
+    monthly: +monthly.toFixed(2),
+    totalInterest: +totalInterest.toFixed(2),
+    totalAmount: +(amount + totalInterest).toFixed(2),
+    schedule,
+  };
+}
+
+// ============================================================
+// POPULATE SELECTS
+// ============================================================
+const yearsEl = document.getElementById('loanYears');
+const monthsEl = document.getElementById('loanMonths');
+for (let y = 1; y <= 40; y++) {
+  const o = document.createElement('option');
+  o.value = y; o.textContent = `${y} ${y === 1 ? 'year' : 'years'}`;
+  if (y === 25) o.selected = true;
+  yearsEl.appendChild(o);
+}
+for (let m = 0; m <= 11; m++) {
+  const o = document.createElement('option');
+  o.value = m; o.textContent = `${m} ${m === 1 ? 'month' : 'months'}`;
+  if (m === 0) o.selected = true;
+  monthsEl.appendChild(o);
+}
+
+// ============================================================
+// AMOUNT FORMATTING
+// ============================================================
+document.getElementById('loanAmount').addEventListener('input', function() {
+  const raw = this.value.replace(/[^\d]/g, '');
+  if (!raw) { this.value = ''; return; }
+  this.value = new Intl.NumberFormat('en-GB').format(parseInt(raw));
+});
+
+// ============================================================
+// CALENDAR
+// ============================================================
+let selectedDate = new Date();
+let calYear = selectedDate.getFullYear();
+let calMonth = selectedDate.getMonth();
+
+const dateBtn = document.getElementById('dateBtn');
+const calPopup = document.getElementById('calPopup');
+const dateDisplay = document.getElementById('dateDisplay');
+
+function formatDateDisplay(d) {
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+dateDisplay.textContent = formatDateDisplay(selectedDate);
+
+dateBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  calPopup.classList.toggle('hidden');
+  renderCal();
+});
+document.addEventListener('click', () => calPopup.classList.add('hidden'));
+calPopup.addEventListener('click', e => e.stopPropagation());
+
+document.getElementById('calPrev').addEventListener('click', () => {
+  calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; }
+  renderCal();
+});
+document.getElementById('calNext').addEventListener('click', () => {
+  calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; }
+  renderCal();
+});
+
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DAYS = ['Su','Mo','Tu','We','Th','Fr','Sa'];
+
+function renderCal() {
+  document.getElementById('calMonthLabel').textContent = `${MONTHS[calMonth]} ${calYear}`;
+  const grid = document.getElementById('calGrid');
+  grid.innerHTML = '';
+  DAYS.forEach(d => {
+    const el = document.createElement('div');
+    el.className = 'cal-day-name'; el.textContent = d;
+    grid.appendChild(el);
+  });
+  const first = new Date(calYear, calMonth, 1).getDay();
+  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+  const today = new Date();
+  for (let i = 0; i < first; i++) {
+    const el = document.createElement('div'); el.className = 'cal-day empty';
+    grid.appendChild(el);
+  }
+  for (let d = 1; d <= daysInMonth; d++) {
+    const el = document.createElement('div');
+    el.className = 'cal-day';
+    el.textContent = d;
+    const thisDate = new Date(calYear, calMonth, d);
+    if (thisDate.toDateString() === today.toDateString()) el.classList.add('today');
+    if (thisDate.toDateString() === selectedDate.toDateString()) el.classList.add('selected');
+    el.addEventListener('click', () => {
+      selectedDate = new Date(calYear, calMonth, d);
+      dateDisplay.textContent = formatDateDisplay(selectedDate);
+      calPopup.classList.add('hidden');
+    });
+    grid.appendChild(el);
+  }
+}
+
+// ============================================================
+// CHART
+// ============================================================
+let chartInstance = null;
+
+function renderChart(schedule) {
+  const canvas = document.getElementById('amortChart');
+  const ctx = canvas.getContext('2d');
+
+  // Downsample for large schedules
+  let data = schedule;
+  if (schedule.length > 120) {
+    const step = Math.ceil(schedule.length / 120);
+    data = schedule.filter((_, i) => i % step === 0 || i === schedule.length - 1);
+  }
+
+  if (chartInstance) chartInstance.destroy();
+
+  const isDark = document.documentElement.classList.contains('dark');
+  const gridColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
+  const labelColor = isDark ? '#94a3b8' : '#64748b';
+
+  chartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: data.map(p => p.n),
+      datasets: [{
+        label: 'Outstanding Balance',
+        data: data.map(p => p.balance),
+        borderColor: '#1F426F',
+        backgroundColor: 'rgba(31,66,111,0.12)',
+        borderWidth: 2,
+        fill: true,
+        tension: 0.3,
+        pointRadius: 0,
+        pointHoverRadius: 4,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { labels: { color: labelColor, font: { family: 'Lato', size: 12 } } },
+        tooltip: {
+          backgroundColor: isDark ? '#1a2332' : 'white',
+          borderColor: isDark ? '#2d3748' : '#e2e8f0',
+          borderWidth: 1,
+          titleColor: isDark ? '#e2e8f0' : '#1e293b',
+          bodyColor: isDark ? '#94a3b8' : '#64748b',
+          callbacks: {
+            title: (items) => `Payment #${items[0].label}`,
+            label: (item) => ` Balance: ${fmt(item.raw)}`
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: gridColor },
+          ticks: { color: labelColor, font: { size: 11 }, maxTicksLimit: 10 },
+          title: { display: true, text: 'Payment Number', color: labelColor }
+        },
+        y: {
+          grid: { color: gridColor },
+          ticks: {
+            color: labelColor, font: { size: 11 },
+            callback: (v) => `£${(v/1000).toFixed(0)}k`
+          },
+          title: { display: true, text: 'Amount (£)', color: labelColor }
+        }
+      }
+    }
+  });
+}
+
+// ============================================================
+// CALCULATE
+// ============================================================
+let lastResults = null;
+let lastInputs = null;
+
+document.getElementById('btnCalculate').addEventListener('click', () => {
+  let valid = true;
+
+  const amountRaw = document.getElementById('loanAmount').value.replace(/,/g, '');
+  const amount = parseFloat(amountRaw);
+  const rateVal = document.getElementById('interestRate').value;
+  const rate = parseFloat(rateVal);
+
+  const errAmount = document.getElementById('err-amount');
+  const errRate = document.getElementById('err-rate');
+
+  errAmount.classList.add('hidden');
+  errRate.classList.add('hidden');
+
+  if (!amountRaw || isNaN(amount) || amount <= 0) {
+    errAmount.classList.remove('hidden'); valid = false;
+  }
+  if (!rateVal || isNaN(rate) || rate < 0) {
+    errRate.classList.remove('hidden'); valid = false;
+  }
+  if (!valid) return;
+
+  const years = parseInt(yearsEl.value);
+  const months = parseInt(monthsEl.value);
+  const totalMonths = years * 12 + months;
+
+  const results = calculateLoan(amount, rate, totalMonths, selectedDate);
+  lastResults = results;
+  lastInputs = { amount, rate, years, months };
+
+  // Summary
+  document.getElementById('summaryMonthly').textContent = fmt(results.monthly);
+  document.getElementById('summaryInterest').textContent = fmt(results.totalInterest);
+  document.getElementById('summaryTotal').textContent = fmt(results.totalAmount);
+
+  // Table
+  const tbody = document.getElementById('scheduleBody');
+  tbody.innerHTML = '';
+  results.schedule.forEach((p, i) => {
+    const tr = document.createElement('tr');
+    if (i % 2 !== 0) tr.classList.add('even');
+    tr.innerHTML = `
+      <td>${p.n}</td>
+      <td>${p.date}</td>
+      <td class="mono">${fmt(p.monthly)}</td>
+      <td class="mono">${fmt(p.capital)}</td>
+      <td class="mono">${fmt(p.interest)}</td>
+      <td class="mono ${p.balance === 0 ? 'zero' : ''}">${fmt(p.balance)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  document.getElementById('emptyState').classList.add('hidden');
+  document.getElementById('results').classList.remove('hidden');
+
+  // Chart (load Chart.js if not loaded)
+  if (typeof Chart === 'undefined') {
+    const script = document.createElement('script');
+    script.src = 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js';
+    script.onload = () => renderChart(results.schedule);
+    document.head.appendChild(script);
+  } else {
+    renderChart(results.schedule);
+  }
+});
+
+// ============================================================
+// DARK MODE
+// ============================================================
+let dark = false;
+document.getElementById('themeToggle').addEventListener('click', () => {
+  dark = !dark;
+  document.documentElement.classList.toggle('dark', dark);
+  document.getElementById('iconMoon').classList.toggle('hidden', dark);
+  document.getElementById('iconSun').classList.toggle('hidden', !dark);
+  if (lastResults) renderChart(lastResults.schedule);
+});
+
+// ============================================================
+// PDF MODAL
+// ============================================================
+document.getElementById('btnExport').addEventListener('click', () => {
+  document.getElementById('modalOverlay').classList.remove('hidden');
+  document.getElementById('pdfFirstName').value = '';
+  document.getElementById('pdfSurname').value = '';
+  document.getElementById('pdfEmail').value = '';
+  document.getElementById('privacyCheck').checked = false;
+  ['err-fname','err-sname','err-email','err-privacy'].forEach(id => document.getElementById(id).classList.add('hidden'));
+});
+document.getElementById('modalOverlay').addEventListener('click', function(e) {
+  if (e.target === this) this.classList.add('hidden');
+});
+
+document.getElementById('btnConfirmDownload').addEventListener('click', async () => {
+  const fn = document.getElementById('pdfFirstName').value.trim();
+  const sn = document.getElementById('pdfSurname').value.trim();
+  const em = document.getElementById('pdfEmail').value.trim();
+  const pr = document.getElementById('privacyCheck').checked;
+
+  let valid = true;
+  if (!fn) { document.getElementById('err-fname').classList.remove('hidden'); valid = false; }
+  else document.getElementById('err-fname').classList.add('hidden');
+  if (!sn) { document.getElementById('err-sname').classList.remove('hidden'); valid = false; }
+  else document.getElementById('err-sname').classList.add('hidden');
+  if (!em || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { document.getElementById('err-email').classList.remove('hidden'); valid = false; }
+  else document.getElementById('err-email').classList.add('hidden');
+  if (!pr) { document.getElementById('err-privacy').classList.remove('hidden'); valid = false; }
+  else document.getElementById('err-privacy').classList.add('hidden');
+
+  if (!valid) return;
+
+  await exportPDF(fn, sn, em);
+  document.getElementById('modalOverlay').classList.add('hidden');
+});
+
+async function exportPDF(firstName, surname, email) {
+  if (!lastResults) return;
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+
+  // Header
+  doc.setFontSize(20);
+  doc.setTextColor(31, 66, 111);
+  doc.text('Loan Repayment Schedule', 14, 22);
+
+  doc.setFontSize(10);
+  doc.setTextColor(80, 80, 80);
+  doc.text(`Prepared for: ${firstName} ${surname}`, 14, 32);
+  doc.text(`Email: ${email}`, 14, 38);
+
+  doc.setFontSize(12);
+  doc.setTextColor(31, 66, 111);
+  doc.text(`Monthly Payment: ${fmt(lastResults.monthly)}`, 14, 50);
+  doc.text(`Total Interest: ${fmt(lastResults.totalInterest)}`, 14, 57);
+  doc.text(`Total Amount: ${fmt(lastResults.totalAmount)}`, 14, 64);
+
+  doc.autoTable({
+    startY: 75,
+    head: [['Payment #', 'Date', 'Monthly Payment', 'Capital', 'Interest', 'Balance']],
+    body: lastResults.schedule.map(p => [
+      p.n.toString(), p.date, fmt(p.monthly), fmt(p.capital), fmt(p.interest), fmt(p.balance)
+    ]),
+    theme: 'striped',
+    headStyles: { fillColor: [31, 66, 111] },
+    styles: { fontSize: 8 },
+  });
+
+  const finalY = doc.lastAutoTable.finalY || 60;
+
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(31, 66, 111);
+  doc.text('IMPORTANT INFORMATION', 14, finalY + 15);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(80, 80, 80);
+
+  const disclaimer = [
+    'The figures provided by this calculator are for illustration purposes only and do not constitute an offer of finance.',
+    'All calculations are based on the information entered and assume a fixed interest rate for the full term. Actual',
+    'repayments, rates, and fees may differ depending on your individual circumstances, credit profile, and lender criteria.',
+    'Additional charges such as arrangement fees, valuation fees, or legal costs may apply.',
+    '',
+    'This illustration is not a personalised quotation or recommendation and should not be relied upon to make financial',
+    'decisions. Finance is subject to status, credit checks, and lender approval.',
+    '',
+    'Pinpoint Commercial Finance Ltd is authorised and regulated by the Financial Conduct Authority (FCA No. 733225).',
+    'Registered in England & Wales.'
+  ];
+
+  let y = finalY + 22;
+  disclaimer.forEach(line => { doc.text(line, 14, y); y += 4; });
+
+  doc.save('loan-schedule.pdf');
+}
+</script>
+
+<!-- Load Chart.js early -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+</body>
+</html>
