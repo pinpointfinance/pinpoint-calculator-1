@@ -756,6 +756,25 @@ document.getElementById('btnConfirmDownload').addEventListener('click', async ()
 
   if (!valid) return;
 
+  // Send the enquiry to Pinpoint (n8n 040.21): logs it, adds to GHL, keeps a record of who used the calculator
+  try {
+    const page = document.referrer || location.href;
+    const payload = new URLSearchParams({
+      name: fn + ' ' + sn,
+      email: em,
+      loan_amount: document.getElementById('loanAmount').value,
+      interest_rate: document.getElementById('interestRate').value,
+      term_years: document.getElementById('loanYears').value,
+      term_months: document.getElementById('loanMonths').value,
+      monthly_payment: lastResults ? fmt(lastResults.monthly) : '',
+      _url: page,
+      _post_title: 'Commercial Mortgage Calculator'
+    });
+    fetch('https://pinpointfinance.app.n8n.cloud/webhook/pinpoint-website-lead?form=commercial-calculator', {
+      method: 'POST', body: payload, keepalive: true
+    }).catch(() => {});
+  } catch (e) {}
+
   await exportPDF(fn, sn, em);
   document.getElementById('modalOverlay').classList.add('hidden');
 });
